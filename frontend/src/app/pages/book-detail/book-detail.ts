@@ -21,7 +21,9 @@ import { map, Observable } from 'rxjs';
 import { MAX_REVIEW_LENGTH, Review } from '../../api/review';
 import { StarRating } from '../../components/star-rating/star-rating';
 import { AuthService } from '../../services/auth.service';
+import { Book } from '../../api/book';
 import { BookService } from '../../services/book.service';
+import { CartService } from '../../services/cart.service';
 import { ReviewService } from '../../services/review.service';
 
 /** Rejects text that is only spaces. The backend trims and checks this too. */
@@ -44,6 +46,7 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
 export class BookDetail {
   private readonly bookService = inject(BookService);
   private readonly reviewService = inject(ReviewService);
+  private readonly cart = inject(CartService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly title = inject(Title);
@@ -110,6 +113,15 @@ export class BookDetail {
     effect(() => {
       if (this.book.hasValue()) this.title.setTitle(`${this.book.value().title} | Bookworm`);
     });
+  }
+
+  /** Confirms the book was added, for screen readers and sighted users. */
+  protected readonly cartMessage = signal('');
+
+  /** FR-03: add this book to the cart (#20). CartService enforces the stock limit (FR-07). */
+  protected addToCart(book: Book): void {
+    this.cart.add(book);
+    this.cartMessage.set(`${book.title} is added to the cart.`);
   }
 
   protected startEdit(review: Review): void {

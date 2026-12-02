@@ -22,6 +22,18 @@
       </p>
       <p class="mt-2 text-2xl font-semibold">{{ b.price | currency: 'USD' }}</p>
       <p class="text-sm">{{ b.inStock ? 'In stock' : 'Out of stock' }}</p>
+      <!-- FR-03: add this book to the cart (#20) -->
+      <div class="mt-2">
+        <button
+          type="button"
+          class="rounded bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-700 dark:disabled:bg-gray-700 dark:disabled:text-gray-300"
+          [disabled]="!b.inStock"
+          (click)="addToCart(b)"
+        >
+          Add to cart
+        </button>
+        <p aria-live="polite" class="mt-2 text-sm text-gray-700 dark:text-gray-300">{{ cartMessage() }}</p>
+      </div>
       @if (b.description) {
         <p class="mt-4 max-w-prose whitespace-pre-line text-gray-800 dark:text-gray-200">{{ b.description }}</p>
       }

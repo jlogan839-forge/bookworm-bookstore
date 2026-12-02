@@ -17,7 +17,13 @@ export class Cart {
   editing = signal<string | null>(null);
 
   saveQuantity(isbn: string, event: Event) {
-    const quantity = Number((event.target as HTMLInputElement).value);
-    this.cart.updateQuantity(isbn, quantity);
+    const input = event.target as HTMLInputElement;
+    // An empty box isn't a quantity, so keep the old one instead of removing the book (#19)
+    if (input.value.trim() === '') {
+      const current = this.cart.items().find((i) => i.isbn === isbn);
+      if (current) input.value = String(current.quantity);
+      return;
+    }
+    this.cart.updateQuantity(isbn, Number(input.value));
   }
 }
