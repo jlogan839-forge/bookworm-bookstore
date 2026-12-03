@@ -34,6 +34,12 @@
     <p class="text-sm text-gray-700 dark:text-gray-300">{{ b.author }}</p>
     <p class="text-sm text-gray-600 dark:text-gray-400">{{ b.genre }}</p>
     <app-star-rating [rating]="b.averageRating" [count]="b.reviewCount" />
+    @if (b.description) {
+      <!-- FR-11: a short preview; the full description is on the book's detail page -->
+      <p data-testid="book-description" class="mt-2 line-clamp-3 text-sm text-gray-700 dark:text-gray-300">
+        {{ b.description }}
+      </p>
+    }
 
     <div class="mt-auto flex items-center justify-between gap-2 pt-3">
       <span class="text-lg font-semibold">{{ b.price | currency: 'USD' }}</span>
