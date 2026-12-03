@@ -6,6 +6,7 @@ from app.models import Customer
 class AuthError(Exception):
     """Raised when sign-up or login fails. The message is for users."""
 def register_customer(name, email, password, phone=None):
+    name = (name or "").strip()
     if not name or not email or not password:
         raise AuthError("Name, email, and password are required.")
     if "@" not in email:
