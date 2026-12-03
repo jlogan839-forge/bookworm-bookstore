@@ -169,3 +169,10 @@ def test_average_updates_after_edit_and_delete(client, register):
     client.delete(f"/api/reviews/{review_id}", headers=ada)
     book = client.get(f"/api/books/{DUNE}").get_json()
     assert (book["averageRating"], book["reviewCount"]) == (4.0, 1)
+
+
+def test_average_rating_rounds_halves_up(client, register):
+    for name, rating in [("Ada", 5), ("Bob", 4), ("Cy", 4), ("Di", 4)]:
+        post_review(client, register(name), rating=rating)
+    # 17 / 4 = 4.25 should show as 4.3, the same way 4.75 shows as 4.8
+    assert client.get(f"/api/books/{DUNE}").get_json()["averageRating"] == 4.3
