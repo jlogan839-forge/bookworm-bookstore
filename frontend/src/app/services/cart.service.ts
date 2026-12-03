@@ -24,15 +24,25 @@ export class CartService {
   );
 
   add(book: { isbn: string; title: string; price: number; stockQty: number }, quantity = 1) {
+    // FR-07: a book with no stock can't go in the cart (#17)
+    if (book.stockQty < 1) return;
     const existing = this.items().find((i) => i.isbn === book.isbn);
     if (existing) {
       this.updateQuantity(book.isbn, existing.quantity + quantity);
     } else {
-      this.save([...this.items(), { ...book, quantity }]);
+      // FR-07: never add more copies than are in stock (#17)
+      const allowed = Math.min(Math.floor(quantity), book.stockQty);
+      if (allowed < 1) return;
+      // Save only the cart fields, not the whole book from the API
+      const { isbn, title, price, stockQty } = book;
+      this.save([...this.items(), { isbn, title, price, stockQty, quantity: allowed }]);
     }
   }
 
   updateQuantity(isbn: string, quantity: number) {
+    // FR-08: ignore anything that isn't a number, and only allow whole books (#18)
+    if (!Number.isFinite(quantity)) return;
+    quantity = Math.floor(quantity);
     if (quantity < 1) {
       this.remove(isbn);
       return;

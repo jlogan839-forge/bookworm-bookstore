@@ -9,6 +9,7 @@ import { API_BASE_URL } from '../../api/api.config';
 import { Book } from '../../api/book';
 import { Review } from '../../api/review';
 import { AuthService, Customer } from '../../services/auth.service';
+import { CartService } from '../../services/cart.service';
 import { BookDetail } from './book-detail';
 
 const ISBN = '9780441172719';
@@ -47,6 +48,20 @@ function makeReview(overrides: Partial<Review>): Review {
 
 const BOBS_REVIEW = makeReview({ reviewId: 1, customerId: 2, reviewerName: 'Bob' });
 const ADAS_REVIEW = makeReview({ reviewId: 2, customerId: 1, reviewerName: 'Ada', rating: 5, reviewText: 'Loved it.' });
+
+
+/** In-memory localStorage, so tests work on any Node version (Node 25+ has its own localStorage). */
+function memoryStorage(): Storage {
+  let data: Record<string, string> = {};
+  return {
+    get length() { return Object.keys(data).length; },
+    clear: () => { data = {}; },
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => { data[key] = String(value); },
+    removeItem: (key) => { delete data[key]; },
+    key: (i) => Object.keys(data)[i] ?? null,
+  };
+}
 
 describe('BookDetail', () => {
   let http: HttpTestingController;
@@ -98,7 +113,10 @@ describe('BookDetail', () => {
     http.expectOne(BOOK_URL).flush({ ...BOOK, ...book });
   }
 
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage());
     customer.set(null);
     TestBed.configureTestingModule({
       providers: [
@@ -238,5 +256,28 @@ describe('BookDetail', () => {
     http.expectOne(REVIEWS_URL).flush({ error: 'Book not found' }, { status: 404, statusText: 'Not Found' });
     await settle();
     expect(el.textContent).toContain("We couldn't find that book.");
+  });
+
+  it('FR-03: adds an in-stock book to the cart from its detail page', async () => {
+    await open([]);
+    const addButton = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Add to cart'));
+    expect(addButton).toBeDefined();
+    expect(addButton!.disabled).toBe(false);
+    addButton!.click();
+    await settle();
+    const cart = TestBed.inject(CartService);
+    expect(cart.items()).toEqual([
+      { isbn: ISBN, title: 'Dune', price: 18.99, stockQty: 8, quantity: 1 },
+    ]);
+  });
+
+  it('FR-07: an out-of-stock book cannot be added to the cart', async () => {
+    await navigate();
+    http.expectOne(BOOK_URL).flush({ ...BOOK, stockQty: 0, inStock: false });
+    http.expectOne(REVIEWS_URL).flush([]);
+    await settle();
+    expect(el.textContent).toContain('Out of stock');
+    const addButton = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Add to cart'));
+    expect(addButton === undefined || addButton.disabled).toBe(true);
   });
 });
