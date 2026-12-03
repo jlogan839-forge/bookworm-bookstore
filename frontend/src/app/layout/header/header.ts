@@ -24,8 +24,9 @@ export class Header {
     try {
       saved = localStorage.getItem('theme');
     } catch {}
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    this.setDark(saved ? saved === 'dark' : prefersDark);
+    const prefersDark =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
   }
 
   toggleTheme() {
