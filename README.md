@@ -61,7 +61,7 @@ Base URL: http://localhost:5001
 | Method | Endpoint | Description | Status |
 |---|---|---|---|
 | GET | /api/health | Check that the server is running | Done |
-| GET | /api/books | List books, one page at a time. Supports `?q=` (search title, author, ISBN), `?genre=`, `?page=` and `?per_page=` (default 24, max 100), in any combination. Returns `{ items, total, page, perPage, totalPages }`. Each book includes `averageRating` (null if no reviews) and `reviewCount` | Done |
+| GET | /api/books | List books, one page at a time. Supports `?q=` (search title, author, ISBN; ISBNs can have hyphens or be ISBN-10), `?genre=`, `?sort=` (`title` (default), `top_rated`, or `best_selling`), `?page=` and `?per_page=` (default 24, max 100), in any combination. Returns `{ items, total, page, perPage, totalPages }`. Each book includes `averageRating` (null if no reviews) and `reviewCount` | Done |
 | GET | /api/books/genres | List every genre with its book count: `[{ genre, count }]` | Done |
 | GET | /api/books/{isbn} | Get one book's details | Done |
 | GET | /api/books/{isbn}/trailer | Get the book's YouTube trailer | Planned |
@@ -93,12 +93,16 @@ The API runs at http://localhost:5001.
 
 #### Tests
 
+With the virtual environment active:
+
 ```bash
 cd backend
-python -m pytest
+python -m pytest                          # all backend tests
+python -m pytest tests/test_reviews.py    # one file
+python -m pytest -k top_rated             # tests whose names match
 ```
 
-Tests use a fresh in-memory database, so they never touch `instance/bookworm.db`.
+Tests use a fresh in-memory database, so they never touch `instance/bookworm.db`. They live in `backend/tests/`, one file per feature (`test_reviews.py`, `test_catalog_search.py`, `test_catalog_sort.py`).
 
 #### Book catalog
 
@@ -127,6 +131,16 @@ npm start
 ```
 
 The app runs at http://localhost:4200.
+
+#### Tests
+
+```bash
+cd frontend
+npm test -- --watch=false                                              # all tests, once
+npm test -- --watch=false --include src/app/pages/catalog/catalog.spec.ts  # one file
+```
+
+Plain `npm test` keeps running and re-runs tests when files change. Unit tests use Vitest in a simulated browser (jsdom), and sit next to the code they test as `*.spec.ts` files. They never call the real backend: HTTP requests are answered by `HttpTestingController`.
 
 ## Team workflow
 
@@ -170,3 +184,4 @@ The app runs at http://localhost:4200.
 - Book catalog import (`feature/book-import`): Claude Code (Claude Opus 5.5) wrote the Open Library importer, the `import_books.py` script, the JSON-based seeding, the assistant's random catalog sample, and the Book catalog section of this README, based on a plan reviewed by Sam Corella.
 - Catalog pagination (`feature/catalog-pagination`): Claude Code (Claude Opus 5.5) wrote the combined search and genre filter, pagination, and genres endpoint in the backend, the matching `BookService`, `Book` API type, and catalog page changes, their unit tests, and the API table updates in this README, based on a plan reviewed by Sam Corella.
 - Book reviews (`feature/reviews`): Claude Code (Claude Opus 5.5) implemented `submit_review`, `edit_review`, and `delete_review`, the review service and endpoints, average ratings on book responses, the backend pytest setup and tests, the book detail page with the review form, the star rating component, `ReviewService`, the `Review` API type, their unit tests, and the README updates, based on a plan reviewed by Sam Corella.
+- Catalog and reviews testing (`test/catalog-reviews`): Claude Code (Claude Opus 5.5) checked the catalog and review features against FR-01, FR-11, FR-12, and FR-14, wrote requirement-based tests, fixed the defects they found (ISBN search with hyphens or ISBN-10, average-rating rounding, descriptions on catalog cards, top rated / best seller sorting), and wrote the test instructions in this README.
