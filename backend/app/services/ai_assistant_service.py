@@ -77,7 +77,7 @@ def recommend_books(user_message):
         return {"reply": text or "Sorry, I couldn't come up with an answer.", "recommendations": []}
 
     recommendations = []
-    for rec in data.get("recommendations", [])[:3]:
+    for rec in (data.get("recommendations") or [])[:3]:
         book = catalog.get(str(rec.get("isbn", "")))
         if book:
             recommendations.append({
