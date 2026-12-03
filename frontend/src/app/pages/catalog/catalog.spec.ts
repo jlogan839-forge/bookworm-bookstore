@@ -164,6 +164,57 @@ describe('Catalog', () => {
     expect(el.textContent).toContain('Retry');
   });
 
+  describe('sorting (FR-14)', () => {
+    it('offers title, top rated, and best seller orders', async () => {
+      await setup();
+      flush(makePage(BOOKS));
+      await settle();
+      const options = [...el.querySelectorAll('#catalog-sort option')].map((o) => o.textContent?.trim());
+      expect(options).toEqual(['Title (A–Z)', 'Top rated', 'Best sellers']);
+    });
+
+    it('sends the sort from the URL to the API and keeps it selected', async () => {
+      await setup('/?sort=top_rated&genre=Fantasy');
+      const req = http.expectOne((r) => r.url === BOOKS_URL);
+      expect(req.request.params.get('sort')).toBe('top_rated');
+      expect(req.request.params.get('genre')).toBe('Fantasy');
+      req.flush(makePage(BOOKS));
+      flush(makePage([]));
+      await settle();
+      expect((el.querySelector('#catalog-sort') as HTMLSelectElement).value).toBe('top_rated');
+    });
+
+    it('goes back to page 1 and keeps the search when the sort changes', async () => {
+      await setup('/?q=dune&page=2');
+      flush(makePage(BOOKS, { total: 50, page: 2, totalPages: 3 }));
+      await settle();
+      const select = el.querySelector('#catalog-sort') as HTMLSelectElement;
+      select.value = 'best_selling';
+      const navigated = nextNavigation();
+      select.dispatchEvent(new Event('change'));
+      await navigated;
+      expect(router.url).toBe('/?q=dune&sort=best_selling');
+    });
+
+    it('keeps the sort when filters are cleared', async () => {
+      await setup('/?q=zzz&sort=top_rated');
+      flush(makePage([]));
+      await settle();
+      const navigated = nextNavigation();
+      button('Clear filters').click();
+      await navigated;
+      expect(router.url).toBe('/?sort=top_rated');
+    });
+
+    it('treats an unknown sort in the URL as title order', async () => {
+      await setup('/?sort=bogus');
+      const req = http.expectOne((r) => r.url === BOOKS_URL);
+      expect(req.request.params.has('sort')).toBe(false);
+      req.flush(makePage(BOOKS));
+      flush(makePage([]));
+    });
+  });
+
   describe('pagination', () => {
     it('hides the page controls when everything fits on one page', async () => {
       await setup();

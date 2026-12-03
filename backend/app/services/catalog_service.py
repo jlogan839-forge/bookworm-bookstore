@@ -8,10 +8,16 @@ import re
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Book
+from app.models import Book, Order, OrderItem, Review
 
 DEFAULT_PER_PAGE = 24  # fills the catalog's 4-column grid evenly
 MAX_PER_PAGE = 100
+
+# FR-14: ways to order results. Anything else means the default, by title.
+SORT_TITLE = "title"
+SORT_TOP_RATED = "top_rated"
+SORT_BEST_SELLING = "best_selling"
+SORTS = (SORT_TITLE, SORT_TOP_RATED, SORT_BEST_SELLING)
 
 
 def get_book(isbn):
@@ -45,13 +51,14 @@ def _isbn10_to_isbn13(isbn10):
     return core + str((10 - total % 10) % 10)
 
 
-def find_books(query=None, genre=None, page=1, per_page=DEFAULT_PER_PAGE):
-    """FR-01 search and FR-02 browse by genre, together, one page at a time.
+def find_books(query=None, genre=None, page=1, per_page=DEFAULT_PER_PAGE, sort=SORT_TITLE):
+    """FR-01 search, FR-02 browse by genre, and FR-14 sort, together, one page at a time.
 
     - query: matches ISBN, title, or author (case-insensitive, partial). ISBNs can be
       typed with hyphens or spaces, or as an ISBN-10.
     - genre: exact genre name (case-insensitive)
-    Either, both, or neither can be given. Returns a Flask-SQLAlchemy Pagination;
+    - sort: "title" (default), "top_rated", or "best_selling"; see SORTS
+    Any combination can be given. Returns a Flask-SQLAlchemy Pagination;
     a page past the end has no items rather than raising an error.
     """
     books = Book.query
@@ -68,7 +75,8 @@ def find_books(query=None, genre=None, page=1, per_page=DEFAULT_PER_PAGE):
     if genre:
         books = books.filter(func.lower(Book.genre) == genre.lower())
 
-    return books.order_by(Book.title, Book.isbn).paginate(
+    books = _sorted(books, sort)
+    return books.paginate(
         page=page, per_page=per_page, max_per_page=MAX_PER_PAGE, error_out=False
     )
 
@@ -84,6 +92,41 @@ def get_genres():
     return [{"genre": genre, "count": count} for genre, count in rows]
 
 
-def filter_by_top_rated():
-    """FR-14: placeholder until the Review model exists."""
-    raise NotImplementedError("Add once the Review model is built")
+def filter_by_top_rated(page=1, per_page=DEFAULT_PER_PAGE):
+    """FR-14: the whole catalog, highest average rating first (UML Catalog method)."""
+    return find_books(page=page, per_page=per_page, sort=SORT_TOP_RATED)
+
+
+def _sorted(books, sort):
+    """Order the query for FR-14. Ties, and the default, go by title, then ISBN.
+
+    Sorting happens in the database, before paging, so page 1 really holds the
+    top-rated or best-selling books of the whole catalog.
+    """
+    if sort == SORT_TOP_RATED:
+        ratings = (
+            db.session.query(
+                Review.isbn,
+                func.avg(Review.rating).label("average"),
+                func.count(Review.review_id).label("count"),
+            )
+            .group_by(Review.isbn)
+            .subquery()
+        )
+        books = books.outerjoin(ratings, ratings.c.isbn == Book.isbn).order_by(
+            ratings.c.average.is_(None),  # books with no reviews go last
+            ratings.c.average.desc(),
+            ratings.c.count.desc(),       # 5.0 from 10 reviews beats 5.0 from 1
+        )
+    elif sort == SORT_BEST_SELLING:
+        sales = (
+            db.session.query(OrderItem.isbn, func.sum(OrderItem.quantity).label("sold"))
+            .join(Order, Order.order_id == OrderItem.order_id)
+            .filter(Order.status != "Cancelled")
+            .group_by(OrderItem.isbn)
+            .subquery()
+        )
+        books = books.outerjoin(sales, sales.c.isbn == Book.isbn).order_by(
+            func.coalesce(sales.c.sold, 0).desc()
+        )
+    return books.order_by(Book.title, Book.isbn)
