@@ -3,6 +3,8 @@
 Routes call these functions; these functions use the models.
 Routes should never query the database directly.
 """
+import re
+
 from sqlalchemy import func
 
 from app.extensions import db
@@ -21,10 +23,33 @@ def _escape_like(text):
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _isbn_search_terms(query):
+    """ISBN forms to search for when the query looks like an ISBN, else [].
+
+    ISBNs are stored as 13 digits with no hyphens, but people type them the way they're
+    printed: "978-0-441-17271-9", "978 0441 172719", or the older 10-digit "0-441-17271-7".
+    """
+    if not re.fullmatch(r"[\d\s-]+[\dXx]", query):
+        return []
+    digits = re.sub(r"[\s-]", "", query).upper()
+    terms = [digits]
+    if re.fullmatch(r"\d{9}[\dX]", digits):
+        terms.append(_isbn10_to_isbn13(digits))
+    return terms
+
+
+def _isbn10_to_isbn13(isbn10):
+    """Every ISBN-10 has an ISBN-13: "978" + its first 9 digits + a new check digit."""
+    core = "978" + isbn10[:9]
+    total = sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(core))
+    return core + str((10 - total % 10) % 10)
+
+
 def find_books(query=None, genre=None, page=1, per_page=DEFAULT_PER_PAGE):
     """FR-01 search and FR-02 browse by genre, together, one page at a time.
 
-    - query: matches ISBN, title, or author (case-insensitive, partial)
+    - query: matches ISBN, title, or author (case-insensitive, partial). ISBNs can be
+      typed with hyphens or spaces, or as an ISBN-10.
     - genre: exact genre name (case-insensitive)
     Either, both, or neither can be given. Returns a Flask-SQLAlchemy Pagination;
     a page past the end has no items rather than raising an error.
@@ -32,11 +57,14 @@ def find_books(query=None, genre=None, page=1, per_page=DEFAULT_PER_PAGE):
     books = Book.query
     if query:
         pattern = f"%{_escape_like(query)}%"
-        books = books.filter(
+        matches = (
             Book.isbn.ilike(pattern, escape="\\")
             | Book.title.ilike(pattern, escape="\\")
             | Book.author.ilike(pattern, escape="\\")
         )
+        for isbn in _isbn_search_terms(query):
+            matches |= Book.isbn.contains(isbn, autoescape=True)
+        books = books.filter(matches)
     if genre:
         books = books.filter(func.lower(Book.genre) == genre.lower())
 
