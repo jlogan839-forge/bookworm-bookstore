@@ -19,6 +19,7 @@ export class BookService {
     let params = new HttpParams();
     if (query.q) params = params.set('q', query.q);
     if (query.genre) params = params.set('genre', query.genre);
+    if (query.sort && query.sort !== 'title') params = params.set('sort', query.sort);
     if (query.page && query.page > 1) params = params.set('page', query.page);
     if (query.perPage) params = params.set('per_page', query.perPage);
     return this.http.get<BookPage>(this.url, { params });

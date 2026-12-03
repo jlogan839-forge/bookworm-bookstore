@@ -71,6 +71,17 @@ describe('BookCard', () => {
     expect(el.textContent).toContain('No reviews yet');
   });
 
+  it('shows the description, genre, and the other catalog fields (FR-11)', async () => {
+    await render({ ...BOOK, description: 'A desert planet and the spice that rules it.' });
+    expect(el.textContent).toContain('Science Fiction');
+    expect(el.textContent).toContain('A desert planet and the spice that rules it.');
+  });
+
+  it('leaves the description out when the book has none', async () => {
+    await render(BOOK);
+    expect(el.querySelector('[data-testid="book-description"]')).toBeNull();
+  });
+
   it('shows a placeholder when there is no cover', async () => {
     await render(BOOK);
     expect(el.querySelector('img')).toBeNull();

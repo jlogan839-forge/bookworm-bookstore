@@ -12,15 +12,22 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 
-import { Book, BookPage } from '../../api/book';
+import { Book, BookPage, BookSort } from '../../api/book';
 import { BookCard } from '../../components/book-card/book-card';
 import { BookService } from '../../services/book.service';
 import { CartService } from '../../services/cart.service';
 
+/** FR-14: the ways the catalog can be ordered, in the order the dropdown lists them. */
+const SORT_OPTIONS: { value: BookSort; label: string }[] = [
+  { value: 'title', label: 'Title (A–Z)' },
+  { value: 'top_rated', label: 'Top rated' },
+  { value: 'best_selling', label: 'Best sellers' },
+];
+
 /**
- * FR-01 (search) and FR-02 (browse by genre), one page at a time.
- * Search, genre, and page live in the URL (?q=...&genre=...&page=...) so results can be
- * linked and the back button works.
+ * FR-01 (search), FR-02 (browse by genre), and FR-14 (top rated / best sellers),
+ * one page at a time. Search, genre, sort, and page live in the URL
+ * (?q=...&genre=...&sort=...&page=...) so results can be linked and the back button works.
  */
 @Component({
   selector: 'app-catalog',
@@ -39,6 +46,12 @@ export class Catalog {
   private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
   protected readonly q = computed(() => this.queryParams().get('q')?.trim() ?? '');
   protected readonly genre = computed(() => this.queryParams().get('genre') ?? '');
+  /** Sort order from the URL. Missing or unknown means by title. */
+  protected readonly sort = computed<BookSort>(() => {
+    const sort = this.queryParams().get('sort');
+    return SORT_OPTIONS.find((o) => o.value === sort)?.value ?? 'title';
+  });
+  protected readonly sortOptions = SORT_OPTIONS;
   /** Page number from the URL. Missing or invalid means page 1. */
   protected readonly page = computed(() => {
     const page = Number(this.queryParams().get('page'));
@@ -49,7 +62,7 @@ export class Catalog {
   protected readonly searchControl = new FormControl(this.q(), { nonNullable: true });
 
   protected readonly books = rxResource({
-    params: () => ({ q: this.q(), genre: this.genre(), page: this.page() }),
+    params: () => ({ q: this.q(), genre: this.genre(), sort: this.sort(), page: this.page() }),
     stream: ({ params }) => this.bookService.getBooks(params),
   });
 
@@ -80,6 +93,9 @@ export class Catalog {
     let text = `${total.toLocaleString('en-US')} ${total === 1 ? 'book' : 'books'}`;
     if (this.q()) text += ` matching “${this.q()}”`;
     if (this.genre()) text += ` in ${this.genre()}`;
+    if (this.sort() !== 'title') {
+      text += `, ${this.sort() === 'top_rated' ? 'top rated' : 'best sellers'} first`;
+    }
     if (result.totalPages > 1 && items.length) {
       const first = (page - 1) * perPage + 1;
       text = `Showing ${first}–${first + items.length - 1} of ${text}`;
@@ -121,8 +137,17 @@ export class Catalog {
     this.setQuery({ genre: (event.target as HTMLSelectElement).value });
   }
 
+  protected selectSort(event: Event): void {
+    this.setQuery({ sort: (event.target as HTMLSelectElement).value as BookSort });
+  }
+
+  /** Clears the search and genre. The sort order stays, since it isn't a filter. */
   protected clearFilters(): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    const sort = this.sort();
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { sort: sort === 'title' ? null : sort },
+    });
   }
 
   /** Each page change is a history entry, so the back button returns to the previous page. */
@@ -141,16 +166,26 @@ export class Catalog {
     this.cartMessage.set(`${book.title} is added to the cart.`);
   }
 
-  /** Change the search or genre. Either change starts the results over at page 1. */
-  private setQuery(changes: { q?: string; genre?: string }, replaceUrl = false): void {
-    const current = { q: this.q(), genre: this.genre() };
+  /** Change the search, genre, or sort. Any change starts the results over at page 1. */
+  private setQuery(
+    changes: { q?: string; genre?: string; sort?: BookSort },
+    replaceUrl = false,
+  ): void {
+    const current = { q: this.q(), genre: this.genre(), sort: this.sort() };
     const next = { ...current, ...changes };
-    if (next.q === current.q && next.genre === current.genre) return;
+    if (next.q === current.q && next.genre === current.genre && next.sort === current.sort) {
+      return;
+    }
 
     this.router.navigate([], {
       relativeTo: this.route,
-      // Empty values are removed from the URL
-      queryParams: { q: next.q || null, genre: next.genre || null, page: null },
+      // Empty and default values are removed from the URL
+      queryParams: {
+        q: next.q || null,
+        genre: next.genre || null,
+        sort: next.sort === 'title' ? null : next.sort,
+        page: null,
+      },
       queryParamsHandling: 'merge',
       replaceUrl,
     });

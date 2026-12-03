@@ -4,6 +4,8 @@ GET  /api/books                       first page of all books
 GET  /api/books?q=tolkien             search by ISBN, title, or author
 GET  /api/books?genre=Fantasy         browse by genre
 GET  /api/books?q=ring&genre=Fantasy  both filters together
+GET  /api/books?sort=top_rated        highest average rating first (FR-14)
+GET  /api/books?sort=best_selling     most copies sold first (FR-14)
 GET  /api/books?page=2&per_page=24    any of the above, one page at a time
 GET  /api/books/genres                every genre with its book count
 GET  /api/books/<isbn>                one book's details
@@ -32,6 +34,7 @@ def list_books():
         genre=request.args.get("genre", "").strip(),
         page=_positive_int("page", 1),
         per_page=_positive_int("per_page", catalog_service.DEFAULT_PER_PAGE),
+        sort=request.args.get("sort", "").strip(),
     )
     ratings = review_service.rating_summaries([book.isbn for book in page.items])
     return jsonify({

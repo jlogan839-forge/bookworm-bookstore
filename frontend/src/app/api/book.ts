@@ -21,10 +21,18 @@ export interface Book {
   reviewCount: number;
 }
 
-/** Query parameters accepted by GET /api/books. Search and genre can be combined. */
+/**
+ * Order of catalog results (FR-14). 'title' is the default.
+ * - top_rated: highest average rating first, books with no reviews last
+ * - best_selling: most copies sold first (cancelled orders don't count)
+ */
+export type BookSort = 'title' | 'top_rated' | 'best_selling';
+
+/** Query parameters accepted by GET /api/books. Search, genre, and sort can be combined. */
 export interface BookQuery {
   q?: string;
   genre?: string;
+  sort?: BookSort;
   /** 1-based. Defaults to 1. */
   page?: number;
   /** Defaults to 24 on the backend, which caps it at 100. */

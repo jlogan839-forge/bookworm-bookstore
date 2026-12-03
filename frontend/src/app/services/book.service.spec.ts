@@ -58,6 +58,18 @@ describe('BookService', () => {
     first.flush(EMPTY_PAGE);
   });
 
+  it('sends the sort order, leaving out the default title order (FR-14)', () => {
+    service.getBooks({ sort: 'top_rated' }).subscribe();
+    const req = http.expectOne((r) => r.url === `${API_BASE_URL}/books`);
+    expect(req.request.params.get('sort')).toBe('top_rated');
+    req.flush(EMPTY_PAGE);
+
+    service.getBooks({ sort: 'title' }).subscribe();
+    const byTitle = http.expectOne((r) => r.url === `${API_BASE_URL}/books`);
+    expect(byTitle.request.params.has('sort')).toBe(false);
+    byTitle.flush(EMPTY_PAGE);
+  });
+
   it('requests the genre list', () => {
     let genres: unknown;
     service.getGenres().subscribe((value) => (genres = value));

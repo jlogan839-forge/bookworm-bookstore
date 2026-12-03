@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Book } from '../../api/book';
 import { StarRating } from '../star-rating/star-rating';
 
-/** One book in a grid: cover, title, author, rating, price, stock, and an add-to-cart button. */
+/** One book in a grid: cover, title, author, genre, rating, description, price, stock, and add to cart (FR-11). */
 @Component({
   selector: 'app-book-card',
   imports: [CurrencyPipe, NgOptimizedImage, RouterLink, StarRating],

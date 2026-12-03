@@ -1,4 +1,6 @@
 """Book model, matching the Book class in the UML diagram."""
+from decimal import ROUND_HALF_UP, Decimal
+
 from app.extensions import db
 
 
@@ -34,7 +36,7 @@ class Book(db.Model):
             "description": self.description,
             "coverUrl": self.cover_url,
             # FR-12: average star rating, 1 decimal place. None means no reviews yet.
-            "averageRating": round(average, 1) if average is not None else None,
+            "averageRating": _one_decimal(average) if average is not None else None,
             "reviewCount": count,
         }
 
@@ -50,3 +52,12 @@ class Book(db.Model):
         if new_price < 0:
             raise ValueError("Price can't be negative")
         self.price = new_price
+
+
+def _one_decimal(number):
+    """Round to 1 decimal place with halves going up (4.25 -> 4.3, 4.75 -> 4.8).
+
+    Python's round() rounds halves to the nearest even digit, so it turns 4.25 into 4.2
+    but 4.75 into 4.8.
+    """
+    return float(Decimal(str(number)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
