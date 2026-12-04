@@ -49,6 +49,22 @@ def create_app(test_config=None):
     def health():
         return {"status": "ok"}
 
+    # In Docker, Flask also serves the built Angular app (FRONTEND_DIST is set
+    # in the Dockerfile). Locally, the Angular dev server does this instead.
+    frontend_dist = os.environ.get("FRONTEND_DIST")
+    if frontend_dist and os.path.isdir(frontend_dist):
+        from flask import send_from_directory
+
+        @app.get("/", defaults={"path": ""})
+        @app.get("/<path:path>")
+        def frontend(path):
+            if path.startswith("api/"):
+                return {"error": "Not found"}, 404
+            if path and os.path.isfile(os.path.join(frontend_dist, path)):
+                return send_from_directory(frontend_dist, path)
+            # Angular routes like /books/123 are handled in the browser
+            return send_from_directory(frontend_dist, "index.html")
+
     # Creates tables and adds sample books the first time the app runs
     with app.app_context():
         from app import models  # noqa: F401  (registers the models)
